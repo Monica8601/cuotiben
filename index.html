@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<title>错题本 · 拍照整理错题</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #1e293b; }
+  body { max-width: 560px; margin: 0 auto; min-height: 100vh; }
+  .screen { display: none; padding: 20px 16px 90px; min-height: 100vh; }
+  .screen.active { display: block; }
+  h1,h2,h3 { margin: 0; }
+
+  .top .hello { font-size: 13px; color: #94a3b8; display: block; }
+  .top .headline { font-size: 27px; font-weight: 800; display: block; margin-top: 4px; letter-spacing: .5px; }
+  .accent { color: #4f46e5; }
+  .hero { margin-top: 16px; background: linear-gradient(135deg,#4f46e5,#6366f1); border-radius: 18px; padding: 20px; position: relative; overflow: hidden; color: #fff; }
+  .tag { font-size: 12px; background: rgba(255,255,255,.2); padding: 4px 12px; border-radius: 20px; }
+  .hero-title { font-size: 20px; font-weight: 800; display: block; margin-top: 10px; }
+  .hero-desc { font-size: 13px; opacity: .88; display: block; margin-top: 5px; }
+  .hero-deco { position: absolute; right: 18px; bottom: 2px; font-size: 76px; opacity: .25; }
+
+  .entries { display: flex; gap: 12px; margin-top: 16px; }
+  .entry { flex: 1; background: #fff; border-radius: 16px; padding: 18px 8px; text-align: center; box-shadow: 0 4px 16px rgba(30,41,59,.05); }
+  .icon { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; font-size: 24px; }
+  .icon.cam { background: #eef2ff; color: #4f46e5; }
+  .icon.album { background: #fff4e6; color: #f59e0b; }
+  .entry-title { font-size: 15px; font-weight: 700; display: block; }
+  .entry-sub { font-size: 11px; color: #94a3b8; display: block; margin-top: 4px; }
+
+  .privacy-tip { margin-top: 12px; padding: 11px 14px; background: #f8fafc; border-radius: 12px; }
+  .tip-line { font-size: 11px; color: #94a3b8; display: block; line-height: 1.6; }
+  .tip-line.strong { color: #64748b; font-weight: 600; }
+
+  .section-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; margin: 20px 2px 10px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #4f46e5; }
+  .clear-all { margin-left: auto; font-size: 12px; color: #94a3b8; padding: 6px 8px; }
+  .history { background: #fff; border-radius: 16px; padding: 2px 14px; }
+  .h-item { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #eef1f5; }
+  .h-item:last-child { border-bottom: none; }
+  .h-thumb { width: 42px; height: 48px; background: #eef2ff; color: #4f46e5; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; flex-shrink: 0; }
+  .h-info { flex: 1; min-width: 0; }
+  .h-title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-meta { font-size: 10px; color: #94a3b8; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-rename,.h-del { width: 44px; height: 30px; border-radius: 9px; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .h-rename { color: #4f46e5; background: #eef2ff; }
+  .h-del { background: #fef2f2; color: #dc2626; margin-left: 6px; }
+  .empty { text-align: center; padding: 50px 0; }
+  .empty-icon { font-size: 52px; color: #cbd5e1; }
+  .empty-text { font-size: 13px; color: #94a3b8; margin-top: 10px; }
+
+  .page-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .page-head h2 { font-size: 19px; font-weight: 800; }
+  .back { font-size: 13px; color: #4f46e5; background: #eef2ff; padding: 6px 12px; border-radius: 10px; }
+  .card { background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 4px 16px rgba(30,41,59,.05); margin-bottom: 14px; }
+
+  .proc-thumbs { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+  .thumb { width: 62px; height: 70px; border-radius: 10px; overflow: hidden; position: relative; flex-shrink: 0; border: 2px solid transparent; background: #f1f5f9; }
+  .thumb.on { border-color: #4f46e5; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb-x { position: absolute; top: 0; right: 0; width: 20px; height: 20px; background: rgba(220,38,38,.9); color: #fff; font-size: 14px; line-height: 20px; text-align: center; border-radius: 0 0 0 8px; }
+  .thumb.add { display: flex; align-items: center; justify-content: center; font-size: 30px; color: #94a3b8; border: 2px dashed #cbd5e1; }
+  .proc-empty,.editor-empty { color: #94a3b8; font-size: 13px; padding: 24px; text-align: center; }
+
+  .editor-stage { position: relative; width: 100%; background: #0f172a; border-radius: 12px; overflow: hidden; margin: 4px 0; line-height: 0; touch-action: none; }
+  .editor-stage img { display: block; width: 100%; height: auto; }
+  .crop-box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); display: none; }
+  .crop-h { position: absolute; width: 22px; height: 22px; background: rgba(79,70,229,.85); border: 2px solid #fff; border-radius: 5px; }
+  .crop-h.tl { left: -4px; top: -4px; cursor: nwse-resize; }
+  .crop-h.tr { right: -4px; top: -4px; cursor: nesw-resize; }
+  .crop-h.bl { left: -4px; bottom: -4px; cursor: nesw-resize; }
+  .crop-h.br { right: -4px; bottom: -4px; cursor: nwse-resize; }
+  .crop-h.et { left: 50%; top: -4px; transform: translateX(-50%); cursor: ns-resize; }
+  .crop-h.eb { left: 50%; bottom: -4px; transform: translateX(-50%); cursor: ns-resize; }
+  .crop-h.el { top: 50%; left: -4px; transform: translateY(-50%); cursor: ew-resize; }
+  .crop-h.er { top: 50%; right: -4px; transform: translateY(-50%); cursor: ew-resize; }
+  .brush-canvas { position: absolute; left: 0; top: 0; display: none; touch-action: none; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .proc-tab { flex: 1; text-align: center; padding: 10px 4px; font-size: 13px; font-weight: 600; background: #f1f5f9; border-radius: 10px; color: #64748b; }
+  .proc-tab.on { background: #4f46e5; color: #fff; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn { padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; background: #eef2ff; color: #4f46e5; }
+  .btn.primary { background: #4f46e5; color: #fff; }
+  .btn.ghost { background: #f1f5f9; color: #64748b; }
+  .btn.danger { background: #fef2f2; color: #dc2626; }
+  .btn:disabled { opacity: .4; }
+  .block-list { margin-top: 10px; }
+  .block-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: #f8fafc; border-radius: 9px; margin-bottom: 6px; font-size: 12px; }
+  .block-no { width: 22px; height: 22px; border-radius: 50%; background: #eef2ff; color: #4f46e5; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .block-range { flex: 1; color: #64748b; }
+  .block-del { color: #dc2626; font-weight: 600; }
+  .block-hint { font-size: 11px; color: #94a3b8; padding: 4px 2px; }
+  .label { font-size: 12px; color: #64748b; font-weight: 600; margin: 10px 0 6px; display: block; }
+
+  .set-group { margin-bottom: 12px; }
+  .set-label { font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+  .set-btn { display: inline-block; padding: 9px 14px; border-radius: 10px; background: #f1f5f9; color: #64748b; font-size: 13px; font-weight: 600; margin: 0 6px 6px 0; }
+  .set-btn.on { background: #4f46e5; color: #fff; }
+  .flat-toggle { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #f8fafc; border-radius: 10px; font-size: 13px; }
+  .switch { width: 44px; height: 25px; border-radius: 20px; background: #cbd5e1; position: relative; transition: background .2s; }
+  .switch::after { content: ''; position: absolute; width: 21px; height: 21px; border-radius: 50%; background: #fff; top: 2px; left: 2px; transition: left .2s; }
+  .flat-toggle.on .switch { background: #4f46e5; }
+  .flat-toggle.on .switch::after { left: 21px; }
+
+  #paper-wrap { display: flex; justify-content: center; padding: 6px 0; }
+  #paper { position: relative; background: #fff; box-shadow: 0 6px 24px rgba(30,41,59,.14); border-radius: 2px; overflow: hidden; touch-action: none; }
+  .paper-item { position: absolute; cursor: grab; }
+  .paper-item img { width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; }
+  .item-del { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; background: rgba(220,38,38,.9); color: #fff; border-radius: 50%; text-align: center; line-height: 18px; font-size: 15px; cursor: pointer; z-index: 2; }
+  .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px; font-size: 13px; color: #64748b; }
+  #item-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 76px; display: none; gap: 6px; background: rgba(15,23,42,.92); padding: 8px 10px; border-radius: 14px; z-index: 30; }
+  #item-bar.show { display: flex; }
+  #item-bar .btn { background: rgba(255,255,255,.14); color: #fff; padding: 8px 12px; }
+
+  .bottom-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 560px; background: #fff; border-top: 1px solid #eef1f5; padding: 10px 16px; display: flex; gap: 10px; z-index: 20; }
+  .bottom-bar .btn { flex: 1; text-align: center; }
+
+  .exp-name { width: 100%; padding: 11px 12px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 15px; color: #1e293b; }
+  .summary { font-size: 12px; color: #64748b; margin-top: 8px; line-height: 1.5; }
+  .exp-page { margin-bottom: 14px; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 14px rgba(30,41,59,.1); }
+  .exp-page img { width: 100%; display: block; }
+  .exp-more { text-align: center; font-size: 12px; color: #94a3b8; padding: 8px; }
+
+  .modal { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+  .modal.show { display: flex; }
+  .modal-box { background: #fff; border-radius: 18px; padding: 22px; width: 100%; max-width: 380px; }
+  .modal-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+  .modal-sub { font-size: 12px; color: #94a3b8; margin-bottom: 16px; }
+  .modal-input { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 15px; }
+  .modal-btns { display: flex; gap: 10px; margin-top: 18px; }
+  .modal-btns .btn { flex: 1; text-align: center; }
+
+  #toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%) translateY(20px); background: rgba(15,23,42,.9); color: #fff; padding: 11px 20px; border-radius: 22px; font-size: 13px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 200; max-width: 86%; text-align: center; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #busy { position: fixed; inset: 0; background: rgba(15,23,42,.35); display: none; align-items: center; justify-content: center; z-index: 300; }
+  #busy.show { display: flex; }
+  .busy-box { background: #fff; padding: 24px 30px; border-radius: 16px; text-align: center; font-size: 14px; }
+  .spinner { width: 30px; height: 30px; border: 3px solid #eef2ff; border-top-color: #4f46e5; border-radius: 50%; margin: 0 auto 12px; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- 首页 -->
+<div class="screen active" id="screen-home">
+  <div class="top">
+    <span class="hello">你好，同学</span>
+    <span class="headline">错题一键<span class="accent">变新卷</span></span>
+  </div>
+  <div class="hero">
+    <span class="tag">智能整理</span>
+    <span class="hero-title">拍下错题，重做更容易</span>
+    <span class="hero-desc">自动拆题 · 擦除笔迹 · 预留答区 · 一键导出</span>
+    <span class="hero-deco">✎</span>
+  </div>
+  <div class="entries">
+    <div class="entry" id="btn-camera">
+      <div class="icon cam">▣</div>
+      <span class="entry-title">拍摄错题</span>
+      <span class="entry-sub">调用摄像头</span>
+    </div>
+    <div class="entry" id="btn-album">
+      <div class="icon album">▦</div>
+      <span class="entry-title">相册上传</span>
+      <span class="entry-sub">支持多张</span>
+    </div>
+  </div>
+  <div class="privacy-tip">
+    <span class="tip-line strong">照片只在本机处理，不上传云端</span>
+    <span class="tip-line">拍照请避开姓名/校徽 · 整理记录存在本机，清除浏览器数据会丢失</span>
+  </div>
+  <div class="section-title">
+    <span class="dot"></span><span>最近整理</span>
+    <span class="clear-all" id="btn-clear-history">清空</span>
+  </div>
+  <div class="history" id="history-list"></div>
+  <input type="file" id="file-camera" accept="image/*" capture="environment" style="display:none">
+  <input type="file" id="file-album" accept="image/*" multiple style="display:none">
+  <input type="file" id="file-add" accept="image/*" multiple style="display:none">
+</div>
+
+<!-- 处理页 -->
+<div class="screen" id="screen-process">
+  <div class="page-head">
+    <span class="back" id="btn-back-home">‹ 返回</span>
+    <h2>整理错题</h2>
+  </div>
+  <div class="card">
+    <div class="proc-thumbs" id="proc-thumbs"></div>
+  </div>
+  <div class="tabs">
+    <div class="proc-tab on" data-mode="view">预览 · 拆题</div>
+    <div class="proc-tab" data-mode="crop">裁剪</div>
+    <div class="proc-tab" data-mode="brush">涂抹擦除</div>
+  </div>
+  <div class="card" id="editor"></div>
+
+  <div class="row" id="split-actions" style="margin-bottom:12px">
+    <button class="btn" id="btn-autosplit">自动拆题</button>
+    <button class="btn" id="btn-addsplit">＋ 手动分割</button>
+    <button class="btn ghost" id="btn-resetsplit">还原</button>
+    <button class="btn ghost mark-btn" data-mark="keep">保留痕迹</button>
+    <button class="btn ghost mark-btn" data-mark="erase">擦除痕迹</button>
+  </div>
+  <div class="block-list" id="block-list"></div>
+
+  <div class="row" id="crop-actions" style="display:none;margin-bottom:12px">
+    <button class="btn" id="btn-applycrop">应用裁剪</button>
+    <button class="btn ghost" id="btn-resetcrop">重置</button>
+  </div>
+  <div id="brush-actions" style="display:none;margin-bottom:12px">
+    <span class="label">笔刷大小：<input type="range" id="brush-size" min="2" max="10" value="3"></span>
+    <div class="row">
+      <button class="btn" id="btn-undo">撤销</button>
+      <button class="btn ghost" id="btn-clearbrush">清空</button>
+      <button class="btn primary" id="btn-applybrush">应用擦除</button>
+      <button class="btn" id="btn-autosmudge">自动擦彩色笔</button>
+    </div>
+  </div>
+  <div class="bottom-bar">
+    <button class="btn primary" id="btn-next">下一步 · 排版 →</button>
+  </div>
+</div>
+
+<!-- 排版页 -->
+<div class="screen" id="screen-layout">
+  <div class="page-head">
+    <span class="back" id="btn-back-process">‹ 返回</span>
+    <h2>排版设置</h2>
+  </div>
+  <div class="card">
+    <div class="set-group">
+      <div class="set-label">纸张</div>
+      <button class="set-btn on" data-key="size" data-val="a4">A4</button>
+      <button class="set-btn" data-key="size" data-val="b5">B5</button>
+    </div>
+    <div class="set-group">
+      <div class="set-label">做题痕迹</div>
+      <button class="set-btn on" data-key="mark" data-val="keep">保留</button>
+      <button class="set-btn" data-key="mark" data-val="erase">擦除</button>
+    </div>
+    <div class="set-group">
+      <div class="set-label">答区</div>
+      <button class="set-btn on" data-key="space" data-val="yes">预留答区</button>
+      <button class="set-btn" data-key="space" data-val="no">不预留</button>
+    </div>
+    <div class="set-group">
+      <div class="set-label">题间距</div>
+      <button class="set-btn" data-key="gap" data-val="tight">紧</button>
+      <button class="set-btn on" data-key="gap" data-val="normal">中</button>
+      <button class="set-btn" data-key="gap" data-val="loose">松</button>
+    </div>
+    <div class="flat-toggle on" id="flat-toggle">
+      <span>去底色（白底打印更清爽）</span>
+      <span class="switch"></span>
+    </div>
+  </div>
+  <div class="card">
+    <div id="paper-wrap"><div id="paper"></div></div>
+    <div class="pager">
+      <button class="btn ghost" id="prev-page">上一页</button>
+      <span id="page-info">1 / 1</span>
+      <button class="btn ghost" id="next-page">下一页</button>
+    </div>
+    <div class="block-hint">点选题目可拖动、缩放、删除</div>
+  </div>
+  <div id="item-bar">
+    <button class="btn" id="item-scale-down">−</button>
+    <button class="btn" id="item-scale-up">＋</button>
+    <button class="btn" id="item-reset">还原</button>
+    <button class="btn danger" id="item-delete">删除本题</button>
+  </div>
+  <div class="bottom-bar">
+    <button class="btn primary" id="btn-to-export">生成文档 →</button>
+  </div>
+</div>
+
+<!-- 导出页 -->
+<div class="screen" id="screen-export">
+  <div class="page-head">
+    <h2>导出文档</h2>
+  </div>
+  <div class="card">
+    <input class="exp-name" id="export-name" placeholder="未命名（点击命名）" maxlength="24">
+    <div class="summary" id="export-summary"></div>
+  </div>
+  <div id="export-preview"></div>
+  <div class="bottom-bar">
+    <button class="btn primary" id="btn-export-pdf">下载 PDF</button>
+    <button class="btn" id="btn-export-docx">下载 Word</button>
+    <button class="btn ghost" id="btn-export-img">图片</button>
+  </div>
+  <div style="height:60px"></div>
+  <button class="btn ghost" id="btn-export-home" style="width:100%">返回首页</button>
+</div>
+
+<!-- 命名弹层 -->
+<div class="modal" id="rename-modal">
+  <div class="modal-box">
+    <div class="modal-title">给这份整理命名</div>
+    <div class="modal-sub" id="rename-current"></div>
+    <input class="modal-input" id="rename-input" placeholder="未命名" maxlength="24">
+    <div class="modal-btns">
+      <button class="btn ghost" id="rename-cancel">取消</button>
+      <button class="btn primary" id="rename-ok">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="busy"><div class="busy-box"><div class="spinner"></div><div id="busy-text">处理中…</div></div></div>
+
+<script src="js/image.js"></script>
+<script src="js/doc.js"></script>
+<script src="js/exporter.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

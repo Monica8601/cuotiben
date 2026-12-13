@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生成分享二维码 · 错题本</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f1f5f9; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #1e293b; padding: 24px 16px; max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 800; }
+  .desc { font-size: 13px; color: #64748b; line-height: 1.7; margin: 10px 0 20px; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 4px 16px rgba(30,41,59,.06); }
+  label { font-size: 13px; font-weight: 600; display: block; margin-bottom: 8px; }
+  input { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 14px; }
+  .btn { margin-top: 14px; width: 100%; padding: 13px; border: none; border-radius: 10px; background: #4f46e5; color: #fff; font-size: 15px; font-weight: 700; }
+  .btn.ghost { background: #eef2ff; color: #4f46e5; margin-top: 10px; }
+  #qr { margin: 24px auto 0; display: flex; justify-content: center; min-height: 40px; }
+  #qr img { border-radius: 12px; box-shadow: 0 6px 20px rgba(30,41,59,.12); }
+  .tip { font-size: 12px; color: #94a3b8; margin-top: 14px; line-height: 1.6; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <h1>生成分享二维码</h1>
+  <p class="desc">把网页版部署到 GitHub Pages 后，把拿到的网址粘贴到下面，即可生成二维码。学生用微信「扫一扫」这个码就能打开错题本。</p>
+  <div class="card">
+    <label for="url">网页网址（https://...）</label>
+    <input id="url" type="url" placeholder="https://你的用户名.github.io/仓库名/" value="">
+    <button class="btn" id="gen">生成二维码</button>
+    <div id="qr"></div>
+    <button class="btn ghost hidden" id="dl">下载二维码图片</button>
+    <p class="tip">生成后可下载图片，转发到微信群让学生扫码。二维码内容就是网址本身，随时可用。</p>
+  </div>
+
+  <script src="js/qrcode.min.js"></script>
+  <script>
+    const qrBox = document.getElementById('qr');
+    const dlBtn = document.getElementById('dl');
+    document.getElementById('gen').addEventListener('click', () => {
+      const url = document.getElementById('url').value.trim();
+      if (!/^https?:\/\//.test(url)) { alert('请输入以 http:// 或 https:// 开头的完整网址'); return; }
+      qrBox.innerHTML = '';
+      new QRCode(qrBox, { text: url, width: 260, height: 260, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+      dlBtn.classList.remove('hidden');
+    });
+    dlBtn.addEventListener('click', () => {
+      const img = qrBox.querySelector('img') || qrBox.querySelector('canvas');
+      if (!img) return;
+      const a = document.createElement('a');
+      a.download = '错题本-分享二维码.png';
+      a.href = img.src || img.toDataURL('image/png');
+      a.click();
+    });
+  </script>
+</body>
+</html>
