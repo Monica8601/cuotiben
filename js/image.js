@@ -455,9 +455,226 @@
     });
   }
 
+  // ---------- 智能提取：自动擦除做题痕迹（无需用户涂抹） ----------
+  // 思路：印刷题干 = 成行、规整、灰度稳定的深色像素；做题痕迹 =
+  //   1) 彩色笔（红/蓝/绿/紫）—— 色偏残差，可靠；
+  //   2) 铅笔 / 黑笔手写 —— 像素层面与印刷体同色，靠「行结构」判断：
+  //      手写往往落在填空线右侧、题末空白、行与行之间，且笔画连笔成团、
+  //      比正文字号大。用水平投影找「正文行带」，带外的孤立墨迹判为手写。
+  // 保守优先：宁可留一点痕迹，也不擦掉题干。擦净程度由 level 控制。
+  function estimateRowBg(d, w, h) {
+    const stepX = Math.max(1, Math.floor(w / 180));
+    const raw = new Array(h);
+    let ar = 0, ag = 0, ab = 0, ac = 0;
+    for (let y = 0; y < h; y++) {
+      const base = y * w;
+      let sr = 0, sg = 0, sb = 0, c = 0;
+      for (let x = 0; x < w; x += stepX) {
+        const i = (base + x) << 2;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        if (r > 140 && g > 140 && b > 135) { sr += r; sg += g; sb += b; c++; }
+      }
+      if (c > 2) { raw[y] = [sr / c, sg / c, sb / c]; ar += sr / c; ag += sg / c; ab += sb / c; ac++; }
+      else raw[y] = null;
+    }
+    const fr = ac ? ar / ac : 245, fg = ac ? ag / ac : 243, fb = ac ? ab / ac : 238;
+    for (let y = 0; y < h; y++) if (!raw[y]) raw[y] = [fr, fg, fb];
+    const rowBg = new Array(h);
+    for (let y = 0; y < h; y++) {
+      const a = raw[y > 0 ? y - 1 : 0], m = raw[y], z = raw[y < h - 1 ? y + 1 : h - 1];
+      rowBg[y] = [(a[0] + m[0] * 2 + z[0]) / 4, (a[1] + m[1] * 2 + z[1]) / 4, (a[2] + m[2] * 2 + z[2]) / 4];
+    }
+    return rowBg;
+  }
+
+  // opts.level: 'safe'(最保守) | 'normal'(默认) | 'strong'(尽量擦净)
+  function smartErase(src, opts) {
+    const o = opts || {};
+    const level = o.level || 'normal';
+    const maxSide = o.maxSide || 1700;
+    const CFG = {
+      safe:   { colorBright: 14, colorDark: 32, sparse: 0.20, outside: 0.30, dilate: 1 },
+      normal: { colorBright: 10, colorDark: 27, sparse: 0.34, outside: 0.42, dilate: 2 },
+      strong: { colorBright: 8,  colorDark: 23, sparse: 0.48, outside: 0.55, dilate: 2 }
+    }[level] || { colorBright: 10, colorDark: 27, sparse: 0.34, outside: 0.42, dilate: 2 };
+
+    return drawToCanvas(src, maxSide).then(({ canvas, ctx, w, h }) => {
+      let imgData;
+      try { imgData = ctx.getImageData(0, 0, w, h); }
+      catch (e) { return { dataUrl: exportCanvas(canvas, 0.94), changed: false, marked: 0 }; }
+      const d = imgData.data, n = w * h;
+      const rowBg = estimateRowBg(d, w, h);
+
+      // 1) 逐像素亮度 / 色偏 / 墨迹
+      const lum = new Float32Array(n);
+      const color = new Float32Array(n);
+      const dark = new Uint8Array(n);
+      const rowInk = new Int32Array(h);
+      for (let y = 0; y < h; y++) {
+        const bg = rowBg[y];
+        const pr = bg[0] > 1 ? bg[0] : 1, pg = bg[1] > 1 ? bg[1] : 1, pb = bg[2] > 1 ? bg[2] : 1;
+        const pSum = pr + pg + pb;
+        const paperLum = pr * 0.3 + pg * 0.59 + pb * 0.11;
+        const base = y * w;
+        for (let x = 0; x < w; x++) {
+          const p = base + x, i = p << 2;
+          const R = d[i], G = d[i + 1], B = d[i + 2];
+          const L = R * 0.3 + G * 0.59 + B * 0.11;
+          lum[p] = L;
+          const t = (R + G + B) / pSum;
+          const er = R - pr * t, eg = G - pg * t, eb = B - pb * t;
+          let s = Math.abs(er);
+          if (Math.abs(eg) > s) s = Math.abs(eg);
+          if (Math.abs(eb) > s) s = Math.abs(eb);
+          color[p] = s > 255 ? 255 : s;
+          if (L < paperLum * 0.70) { dark[p] = 1; rowInk[y]++; }
+        }
+      }
+
+      const mask = new Uint8Array(n);
+      let marked = 0;
+      const mark = p => { if (!mask[p]) { mask[p] = 1; marked++; } };
+
+      // 2) 彩色笔：色偏残差
+      for (let y = 0; y < h; y++) {
+        const bg = rowBg[y];
+        const paperLum = bg[0] * 0.3 + bg[1] * 0.59 + bg[2] * 0.11;
+        const base = y * w;
+        for (let x = 0; x < w; x++) {
+          const p = base + x;
+          if (!dark[p] && lum[p] > paperLum * 0.94) continue;
+          const th = lum[p] < paperLum * 0.6 ? CFG.colorDark : CFG.colorBright;
+          if (color[p] >= th) mark(p);
+        }
+      }
+
+      // 3) 行结构：正文行带之外的孤立手写墨迹
+      const sm = new Float32Array(h);
+      const kw = Math.max(2, Math.round(h * 0.006));
+      for (let y = 0; y < h; y++) {
+        let s = 0, c = 0;
+        for (let k = -kw; k <= kw; k++) {
+          const yy = y + k;
+          if (yy >= 0 && yy < h) { s += rowInk[yy]; c++; }
+        }
+        sm[y] = s / (c || 1);
+      }
+      // 正文行 = 墨迹量 >= 中位值的行（只统计有墨的行）
+      const nz = [];
+      for (let y = 0; y < h; y++) if (sm[y] > 0) nz.push(sm[y]);
+      nz.sort((a, b) => a - b);
+      const med = nz.length ? nz[nz.length >> 1] : 0;
+      const textTh = Math.max(2, med * 0.55);
+      // 正文带：对正文行向上下扩张约 0.6 个行高，避免擦到字的抗锯齿边缘
+      const textBand = new Uint8Array(h);
+      let run = 0, runs = 0, runSum = 0;
+      for (let y = 0; y < h; y++) {
+        if (sm[y] >= textTh) run++;
+        else if (run > 0) { runs++; runSum += run; run = 0; }
+      }
+      if (run > 0) { runs++; runSum += run; }
+      const lineH = runs ? Math.max(6, Math.round(runSum / runs)) : Math.round(h * 0.035);
+      const pad = Math.max(2, Math.round(lineH * 0.35));
+      for (let y = 0; y < h; y++) {
+        if (sm[y] < textTh) continue;
+        for (let k = -pad; k <= pad; k++) {
+          const yy = y + k;
+          if (yy >= 0 && yy < h) textBand[yy] = 1;
+        }
+      }
+      // 稀疏行（正文带之外）里的孤立墨迹 = 手写答案 / 勾选 / 划线
+      const sparseTh = Math.max(1, med * CFG.sparse);
+      for (let y = 0; y < h; y++) {
+        if (textBand[y]) continue;
+        if (sm[y] >= sparseTh) continue;
+        const base = y * w;
+        for (let x = 0; x < w; x++) {
+          const p = base + x;
+          if (dark[p]) mark(p);
+        }
+      }
+      // 题末/页面边缘大片空白区的孤立墨迹
+      const outsideBand = Math.max(2, Math.round(h * 0.012));
+      for (let y = 0; y < h; y++) {
+        if (textBand[y]) continue;
+        if (sm[y] >= med * CFG.outside) continue;
+        const base = y * w;
+        for (let x = 0; x < w; x++) {
+          const p = base + x;
+          if (dark[p]) mark(p);
+        }
+      }
+
+      if (marked < 30 || marked > n * 0.26) {
+        return { dataUrl: exportCanvas(canvas, 0.94), changed: false, marked: 0 };
+      }
+
+      // 4) 轻度膨胀，覆盖抗锯齿边缘（贴着纸色，避免白斑）
+      let cur = mask;
+      for (let t = 0; t < CFG.dilate; t++) {
+        const next = cur.slice();
+        for (let y = 1; y < h - 1; y++) {
+          const base = y * w;
+          for (let x = 1; x < w - 1; x++) {
+            const p = base + x;
+            if (cur[p]) continue;
+            if (color[p] < 3) continue;
+            if (cur[p - 1] || cur[p + 1] || cur[p - w] || cur[p + w]) next[p] = 1;
+          }
+        }
+        cur = next;
+      }
+
+      // 5) 纸色填充
+      for (let y = 0; y < h; y++) {
+        const bg = rowBg[y];
+        const br = bg[0] | 0, bgc = bg[1] | 0, bb = bg[2] | 0;
+        const base = y * w;
+        for (let x = 0; x < w; x++) {
+          const p = base + x;
+          if (!cur[p]) continue;
+          const j = ((x * 7 + y * 13) % 5) - 2;
+          const i = p << 2;
+          d[i] = Math.max(0, Math.min(255, br + j));
+          d[i + 1] = Math.max(0, Math.min(255, bgc + j));
+          d[i + 2] = Math.max(0, Math.min(255, bb + j));
+          d[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+      return { dataUrl: exportCanvas(canvas, 0.94), changed: true, marked };
+    });
+  }
+
+  // 一键智能提取：自动拆题 + 智能擦除 + 白底化，产出干净题干图数组
+  // 返回 Promise<Array<{ path, subject }>>
+  function autoExtract(src, opts) {
+    const o = opts || {};
+    const level = o.level || 'normal';
+    return detectSplits(src).then(res => {
+      const cuts = (res.cuts || []).filter(c => c > 0.03 && c < 0.97);
+      const bounds = [0].concat(cuts).concat([1]);
+      return smartErase(src, { level, maxSide: 1800 }).then(erased => {
+        const base = erased.changed ? erased.dataUrl : src;
+        const tasks = [];
+        for (let i = 0; i < bounds.length - 1; i++) {
+          const a = bounds[i], b = bounds[i + 1];
+          if (b - a < 0.05) continue;
+          tasks.push(
+            cropVertical(base, a, b)
+              .then(p => flattenPaper(p, { maxSide: 1500 }).catch(() => p))
+              .catch(() => cropVertical(src, a, b))
+          );
+        }
+        return Promise.all(tasks);
+      });
+    });
+  }
+
   global.Img = {
     loadImage, getImgInfo, exportCanvas, drawToCanvas, cropFromSource,
     detectSplits, eraseRedMarks, paperGrid, gridColor, eraseByStrokes,
-    flattenPaper, rotateImage, cropVertical, cropRegion
+    flattenPaper, rotateImage, cropVertical, cropRegion,
+    smartErase, autoExtract
   };
 })(window);

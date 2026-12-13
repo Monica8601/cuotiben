@@ -16,6 +16,8 @@
     docName: '',
     createdAt: ''
   };
+  let recleanIdx = -1;   // 补擦模式：来源 item 下标（-1 表示普通处理）
+  let smartLevel = 'normal'; // 智能擦除力度：safe / normal / strong
   let uid = 1;
   const nextId = () => Date.now() + '_' + (uid++);
 
@@ -133,11 +135,15 @@
         pendingKind = null;
         renderPanel();
         renderLayout();
+      } else if (pendingKind === 'smart') {
+        pendingKind = null; recleanIdx = -1;
+        smartExtract(paths);
       } else if (pendingSource === 'add') {
         paths.forEach(p => session.images.push(newImage(p)));
         autoGuessSubjects();
         renderProcess();
       } else {
+        recleanIdx = -1;
         session.images = paths.map(newImage);
         cur = 0;
         autoGuessSubjects();
@@ -155,6 +161,44 @@
   }
   function newItem(path, subject) {
     return { id: nextId(), imagePath: path, erasedPath: '', flatPath: '', flatBase: '', adj: null, subject: subject || '' };
+  }
+
+  // ---------- 一键智能提取 ----------
+  // 自动拆题 + 智能擦除笔迹 + 白底化，直接生成干净题干并进入排版页。
+  function smartExtract(paths) {
+    busy(true, '正在智能提取题目…');
+    const tasks = paths.map(p => Img.autoExtract(p, { level: smartLevel }));
+    Promise.all(tasks).then(groups => {
+      const imgs = [];
+      groups.forEach(list => (list || []).forEach(p => imgs.push(p)));
+      busy(false);
+      if (!imgs.length) { toast('没有识别到题目，请换张更清晰的照片'); return; }
+      session.images = imgs.map(newImage);
+      session.images.forEach(im => { im.erasedPath = im.path; }); // 擦除已完成，保留/擦除两种模式都显示干净图
+      session.items = imgs.map(p => {
+        const it = newItem(p, '');
+        it.erasedPath = p; // 干净题干，两种痕迹模式通用
+        return it;
+      });
+      session.settings.mark = 'erase';
+      session.settings.space = 'yes';
+      session.settings.flat = true;
+      session.createdAt = formatTime(Date.now());
+      pageIndex = 0;
+      show('screen-layout');
+      renderLayout();
+      toast('已提取 ' + session.items.length + ' 道题，确认后可删除或调整');
+    }).catch(err => { busy(false); toast('智能提取失败：' + (err.message || '未知')); });
+  }
+  function openSmartSheet(source) {
+    const sheet = $('#smart-sheet');
+    if (!sheet) { // 无弹层时直接用当前力度开始
+      pendingKind = 'smart';
+      pickFiles(source, source === 'camera' ? $('#file-camera') : $('#file-album'));
+      return;
+    }
+    sheet.classList.add('show');
+    sheet.dataset.src = source;
   }
 
   // ---------- 处理页 ----------
@@ -743,6 +787,22 @@
   function confirmSplit() {
     const imgs = session.images.filter(im => keptBlocks(im).length);
     if (!imgs.length) { toast('没有可整理的题目，请检查分块'); return; }
+    // 补擦模式：把擦除结果写回来源题目，直接回排版页
+    if (recleanIdx >= 0 && session.items[recleanIdx]) {
+      const im = imgs[0];
+      const src = im.erasedPath || im.path;
+      busy(true, '正在写回…');
+      const clean = src === im.path ? Promise.resolve(src) : Img.flattenPaper(src, { maxSide: 1500 }).catch(() => src);
+      clean.then(p => {
+        const it = session.items[recleanIdx];
+        it.imagePath = p; it.erasedPath = p; it.flatPath = ''; it.adj = null;
+        busy(false); recleanIdx = -1;
+        selectedItem = -1; $('#blk-bar').classList.remove('show');
+        show('screen-layout'); renderLayout();
+        toast('已补擦并更新该题');
+      }).catch(err => { busy(false); toast('写回失败：' + (err.message || '未知')); });
+      return;
+    }
     busy(true, '正在生成题目…');
     const tasks = [];
     imgs.forEach(im => {
@@ -916,6 +976,22 @@
     renderPanel();
     renderLayout();
   }
+  function startReclean() {
+    if (selectedItem < 0) return;
+    const it = session.items[selectedItem];
+    if (!it || !it.imagePath) return;
+    recleanIdx = selectedItem;
+    const im = newImage(it.imagePath);
+    im.erasedPath = ''; // 从干净图起，让用户针对残留笔迹涂抹
+    session.images = [im];
+    cur = 0; brush.strokes = [];
+    $('#split-t1').textContent = '补擦 · 1 张';
+    $('#split-t2').textContent = '涂抹要擦掉的位置，完成后「确认拆分，去排版」写回';
+    setProcMode('view');
+    renderProcess();
+    show('screen-process');
+    toast('涂抹残留笔迹，完成后写回这道题');
+  }
 
   // 题目管理面板
   function renderPanel() {
@@ -1035,6 +1111,20 @@
     // 首页
     $('#btn-camera').addEventListener('click', () => { pendingKind = 'process'; pickFiles('camera', $('#file-camera')); });
     $('#btn-album').addEventListener('click', () => { pendingKind = 'process'; pickFiles('album', $('#file-album')); });
+    $('#btn-smart').addEventListener('click', () => openSmartSheet('album'));
+    $('#btn-smart-cam').addEventListener('click', () => openSmartSheet('camera'));
+    $('#smart-cancel').addEventListener('click', () => $('#smart-sheet').classList.remove('show'));
+    $('#smart-go').addEventListener('click', () => {
+      const src = $('#smart-sheet').dataset.src || 'album';
+      $('#smart-sheet').classList.remove('show');
+      pendingKind = 'smart';
+      pickFiles(src, src === 'camera' ? $('#file-camera') : $('#file-album'));
+    });
+    $$('.level-seg .lv').forEach(el => el.addEventListener('click', () => {
+      smartLevel = el.dataset.level;
+      $$('.level-seg .lv').forEach(x => x.classList.toggle('on', x === el));
+    }));
+    $('#smart-sheet').addEventListener('click', e => { if (e.target.id === 'smart-sheet') $('#smart-sheet').classList.remove('show'); });
     $('#file-camera').addEventListener('change', onPicked);
     $('#file-album').addEventListener('change', onPicked);
     $('#file-add').addEventListener('change', onPicked);
@@ -1153,6 +1243,7 @@
     window.addEventListener('mousemove', e => { if (itemDrag) onItemMove(e); });
     window.addEventListener('mouseup', onItemEnd);
     $('#blk-delete').addEventListener('click', deleteSelected);
+    $('#blk-reclean').addEventListener('click', startReclean);
     $('#blk-smaller').addEventListener('click', () => scaleSelected(-0.15));
     $('#blk-bigger').addEventListener('click', () => scaleSelected(0.15));
     $('#blk-reset').addEventListener('click', resetSelected);
