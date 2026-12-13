@@ -1,15 +1,14 @@
 # 把错题本放到自己的 GitHub，生成链接和二维码
 
-## ✅ 已经有一个可以直接用的链接和二维码了
+## ✅ 已部署到你自己的 GitHub（正式使用这个）
 
-不用等 GitHub，学生现在就能用：
+- **你的 GitHub 仓库**：https://github.com/Monica8601/cuotiben
+- **网址（GitHub Pages）**：https://monica8601.github.io/cuotiben/
+- **二维码**：目录里的 `错题本-GitHub二维码.png`，直接发到微信让学生扫码
 
-- **网址**：https://cuotiben-web-84823.app.workbuddy.host/?sharecode=3MUTQJ2FK7
-- **二维码**：目录里的 `错题本-分享二维码.png`，直接发到微信让学生扫码
+把这个二维码图片发到群里，学生用微信「扫一扫」就能打开错题本。这个网址属于你自己的 GitHub 账号，长期有效、自己掌控。
 
-把这个二维码图片发到群里，学生用微信「扫一扫」就能打开错题本。
-
-> 说明：这个链接由 WorkBuddy 托管，方便你立即使用。如果你想改成**自己 GitHub 的网址**（自己的域名、自己掌控），按下面的步骤操作，把新网址用「生成二维码.html」重新生成一个码即可。旧的二维码要求学生记住新网址，所以换自己的网址后要给 students 发新码。
+> 之前 WorkBuddy 托管的临时链接 `https://cuotiben-web-84823.app.workbuddy.host/?sharecode=3MUTQJ2FK7` 仍可用，但建议统一改用上面你自己 GitHub 的正式网址和二维码。
 
 ---
 
